@@ -99,13 +99,19 @@ export class Messenger {
     return !!(await platform.kv.get('profile'));
   }
 
-  async init(newName?: string) {
+  /** Load the account, or create one (`newName`), optionally from a backed-up secret key. */
+  async init(newName?: string, restoreKey?: string) {
     const kv = this.platform.kv;
     const raw = await kv.get('profile');
     if (raw) this.profile = JSON.parse(raw);
     else {
       if (!newName) throw new Error('no account');
-      const kp = nacl.sign.keyPair();
+      let kp = nacl.sign.keyPair();
+      if (restoreKey) {
+        const raw = Buffer.from(restoreKey.trim(), 'base64');
+        if (raw.length !== 64 && raw.length !== 32) throw new Error('Неверный ключ');
+        kp = nacl.sign.keyPair.fromSeed(raw.subarray(0, 32));
+      }
       this.profile = {
         name: newName,
         about: 'Привет! Я использую Andromeda.',
@@ -120,6 +126,10 @@ export class Messenger {
     for (const c of JSON.parse((await kv.get('contacts')) ?? '[]') as Contact[]) this.contacts.set(c.id, c);
     for (const c of JSON.parse((await kv.get('chats')) ?? '[]') as Chat[]) this.chats.set(c.id, c);
     return this;
+  }
+
+  get isRunning() {
+    return this.running;
   }
 
   onNotify(fn: (chat: Chat, msg: Message) => void) {
@@ -231,6 +241,11 @@ export class Messenger {
     this.platform.kv.set('profile', JSON.stringify(this.profile));
     for (const c of this.contacts.values()) if (c.outSeq || c.inNext > 1) this.dirty.add(c.id);
     this.emit();
+  }
+
+  /** Backup string: the 32-byte ed25519 seed. Whoever has it IS this account. */
+  exportKey() {
+    return Buffer.from(this.me.secretKey.subarray(0, 32)).toString('base64');
   }
 
   inviteLink() {

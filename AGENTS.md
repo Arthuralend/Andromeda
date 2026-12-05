@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Andromeda specifics
+
+- `src/core/` is platform-independent (no React Native imports) and is tested in Node: `npm test` spins up a local swarm of
+  DHT nodes on 127.0.0.1 and runs whole conversations between several `Messenger` instances. Keep it that way.
+- Wire formats (bencode/KRPC, BEP 44 signing, channel salts, payload JSON) are a protocol: changing them breaks
+  compatibility with already-installed apps.
+- `*.web.ts` files in `src/runtime/` are a UI-only preview with demo data; browsers cannot open UDP sockets.
+- The app needs a development build (native UDP module), not Expo Go.
